@@ -1,0 +1,52 @@
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+
+alertmanager:
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      group_by: ["job"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      receiver: "slack"
+      routes:
+        - match:
+            alertname: Watchdog
+          receiver: "null"
+    receivers:
+      - name: "null"
+      - name: "slack"
+        slack_configs:
+          - api_url: "https://hooks.slack.com/services/REPLACE/THIS/WEBHOOK"
+            send_resolved: true
+            channel: "#toni-pl-prometheus-alarms"
+            title: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] Monitoring Event Notification'
+            text: |-
+              {{ range .Alerts }}
+                *Alert:* {{ .Labels.alertname }} - `{{ .Labels.severity }}`
+                *Description:* {{ .Annotations.message }}
+                *Details:*
+                {{ range .Labels.SortedPairs }} • *{{ .Name }}:* `{{ .Value }}`
+                {{ end }}
+              {{ end }}
+
+additionalPrometheusRulesMap:
+  fast-api-rules:
+    groups:
+      - name: fast-api.rules
+        rules:
+          - alert: fastApiConsumingMoreThanRequest
+            expr: sum by (pod) (rate(container_cpu_usage_seconds_total{pod=~"my-app-fast-api-webapp-.*"}[5m])) > sum by (pod) (kube_pod_container_resource_requests{resource="cpu",container="fast-api-webapp",pod=~"my-app-fast-api-webapp-.*"})
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: Pod {{ $labels.pod }} consuming more CPU than configured limit
+              description: "CPU usage is above the configured container limit"
+              message: Pod {{ $labels.pod }} is consuming more CPU than its configured limit
+
+grafana:
+  enabled: true

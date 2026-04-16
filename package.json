@@ -1,0 +1,44 @@
+{
+  "name": "tonip-liberando-productos-practica-final",
+  "private": true,
+  "version": "0.0.1",
+  "dependencies": {
+    "@semantic-release/changelog": "6.0.3",
+    "@semantic-release/exec": "7.1.0",
+    "@semantic-release/git": "10.0.1",
+    "@semantic-release/github": "12.0.6",
+    "@semantic-release/release-notes-generator": "14.1.0",
+    "semantic-release": "25.0.3"
+  },
+  "devDependencies": {
+    "minimist": "^1.2.5"
+  },
+  "release": {
+    "branches": [
+      "main"
+    ],
+    "plugins": [
+      "@semantic-release/commit-analyzer",
+      "@semantic-release/github",
+      "@semantic-release/release-notes-generator",
+      "@semantic-release/changelog",
+      [
+        "@semantic-release/exec",
+        {
+          "verifyReleaseCmd": "./scripts/update_helm_chart_version.sh ${nextRelease.version}",
+          "prepareCmd": "echo ${nextRelease.version} > semantic_release_version.txt"
+        }
+      ],
+      [
+        "@semantic-release/git",
+        {
+          "assets": [
+            "helm/fast-api-webapp/Chart.yaml",
+            "helm/fast-api-webapp/values.yaml"
+          ],
+          "message": "chore(release): ${nextRelease.version} \\n\\n${nextRelease.notes}"
+        }
+      ]
+    ]
+  }
+}
